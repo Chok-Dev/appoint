@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GroupController;
 use App\Http\Controllers\ClinicController;
 use App\Http\Controllers\DoctorController;
@@ -18,17 +19,13 @@ use App\Http\Controllers\IcuBedController; // เพิ่มบรรทัด�
 |--------------------------------------------------------------------------
 */
 
-Route::get('/', function () {
-    return view('dashboard');
-})->middleware(['auth']);
+Route::get('/', [DashboardController::class, 'index'])->middleware(['auth']);
 
 // Auth routes provided by Laravel
 require __DIR__ . '/auth.php';
 
 // Dashboard
-Route::get('/dashboard', function () {
-    return view('dashboard');
-})->middleware(['auth'])->name('dashboard');
+Route::get('/dashboard', [DashboardController::class, 'index'])->middleware(['auth'])->name('dashboard');
 
 // Protected routes requiring authentication
 Route::middleware(['auth'])->group(function () {
