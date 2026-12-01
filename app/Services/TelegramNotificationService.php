@@ -29,8 +29,8 @@ class TelegramNotificationService
     {
         try {
             // Get token and chat ID, with fallbacks to .env
-            $token = $token ?? env('TELEGRAM_BOT_TOKEN');
-            $chatId = $chatId ?? env('TELEGRAM_ADMIN_CHAT_ID');
+            $token = $token ?? config('services.telegram.bot_token');
+            $chatId = $chatId ?? config('services.telegram.admin_chat_id');
 
             // If no token or chat ID, don't attempt to send
             if (!$token || !$chatId) {

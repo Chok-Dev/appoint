@@ -110,6 +110,12 @@ class AppointmentController extends Controller
         return view('appointments.print', compact('appointment'));
     }
 
+    /** Max patients returned by one search. */
+    private const PATIENT_SEARCH_LIMIT = 20;
+
+    /** Below this length only an exact match is allowed (no LIKE %term%). */
+    private const PATIENT_PARTIAL_MIN_LENGTH = 6;
+
     public function searchPatient(Request $request)
     {
         // กำหนดข้อความความผิดพลาดเป็นภาษาไทย
@@ -117,125 +123,77 @@ class AppointmentController extends Controller
             'search_term.required' => 'กรุณาระบุคำค้นหา',
             'search_term.string' => 'คำค้นหาต้องเป็นข้อความ',
             'search_term.min' => 'คำค้นหาต้องมีอย่างน้อย :min ตัวอักษร',
+            'search_term.max' => 'คำค้นหาต้องไม่เกิน :max ตัวอักษร',
             'search_term.regex' => 'คำค้นหาต้องไม่มีอักขระพิเศษ (เช่น เครื่องหมายขีด -)',
             'search_type.required' => 'กรุณาเลือกประเภทการค้นหา',
             'search_type.in' => 'ประเภทการค้นหาไม่ถูกต้อง',
         ];
 
-        $rules = [
-            'search_term' => 'required|string|min:2',
-            'search_type' => 'required|in:cid,hn,name',
-        ];
-
-        if ($request->search_type === 'cid') {
-            $rules['search_term'] = ['required', 'string', 'min:2', 'max:20', 'regex:/^[a-zA-Z0-9]+$/'];
-        }
-
-        $request->validate($rules, $messages);
+        // Only cid / hn are exposed in the UI; both are alphanumeric identifiers.
+        $request->validate([
+            'search_term' => ['required', 'string', 'min:2', 'max:20', 'regex:/^[a-zA-Z0-9]+$/'],
+            'search_type' => 'required|in:cid,hn',
+        ], $messages);
 
         try {
             $searchTerm = $request->search_term;
-            $searchType = $request->search_type;
+            $column = $request->search_type === 'cid' ? 'cid' : 'patient_hn';
 
-            // สร้าง query builder เริ่มต้น
-            $query = DB::connection('pgsql')->table('person')
+            $base = DB::connection('pgsql')->table('person')
                 ->selectRaw('cid, pname, fname, lname, birthdate, patient_hn, mobile_phone');
 
-            // ปรับ query ตามประเภทการค้นหา
-            switch ($searchType) {
-                case 'cid':
-                    // ค้นหาจากเลขบัตรประชาชน
-                    // ทำการค้นหาแบบตรงตัวก่อน แล้วค่อยค้นหาแบบบางส่วน ถ้าไม่พบ
-                    $cidQuery = clone $query;
-                    $exactMatches = $cidQuery->where('cid', '=', $searchTerm)->get();
+            // 1) exact match first
+            $exact = (clone $base)->where($column, '=', $searchTerm)
+                ->limit(self::PATIENT_SEARCH_LIMIT)->get();
 
-                    // ถ้าพบข้อมูลจากการค้นหาแบบตรงตัว ให้ใช้ผลลัพธ์นั้น
-                    if ($exactMatches->count() > 0) {
-                        return response()->json([
-                            'success' => true,
-                            'data' => $exactMatches,
-                            'search_type' => 'cid',
-                            'exact_match' => true
-                        ]);
-                    }
-
-                    // ถ้าไม่พบจากการค้นหาแบบตรงตัว ให้ลองค้นหาแบบคล้ายคลึง
-                    $partialMatches = $query->where('cid', 'like', "%{$searchTerm}%")->get();
-                    return response()->json([
-                        'success' => true,
-                        'data' => $partialMatches,
-                        'search_type' => 'cid',
-                        'exact_match' => false
-                    ]);
-
-                case 'hn':
-                    // ค้นหาจาก HN
-                    // ทำการค้นหาแบบตรงตัวก่อน แล้วค่อยค้นหาแบบบางส่วน ถ้าไม่พบ
-                    $hnQuery = clone $query;
-                    $exactMatches = $hnQuery->where('patient_hn', '=', $searchTerm)->get();
-
-                    // ถ้าพบข้อมูลจากการค้นหาแบบตรงตัว ให้ใช้ผลลัพธ์นั้น
-                    if ($exactMatches->count() > 0) {
-                        return response()->json([
-                            'success' => true,
-                            'data' => $exactMatches,
-                            'search_type' => 'hn',
-                            'exact_match' => true
-                        ]);
-                    }
-
-                    // ถ้าไม่พบจากการค้นหาแบบตรงตัว ให้ลองค้นหาแบบคล้ายคลึง
-                    $partialMatches = $query->where('patient_hn', 'like', "%{$searchTerm}%")->get();
-                    return response()->json([
-                        'success' => true,
-                        'data' => $partialMatches,
-                        'search_type' => 'hn',
-                        'exact_match' => false
-                    ]);
-
-                case 'name':
-                    // ค้นหาจากชื่อ-นามสกุล
-                    // แยกคำค้นหาออกเป็นส่วนๆ
-                    $nameParts = explode(' ', trim($searchTerm));
-
-                    // สร้าง query ค้นหาจากชื่อหรือนามสกุล
-                    $nameQuery = clone $query;
-
-                    if (count($nameParts) == 1) {
-                        // ถ้าค้นหาด้วยคำเดียว ค้นหาทั้งจากชื่อและนามสกุล
-                        $nameQuery->where(function ($q) use ($nameParts) {
-                            $q->where('fname', 'like', "%{$nameParts[0]}%")
-                                ->orWhere('lname', 'like', "%{$nameParts[0]}%");
-                        });
-                    } else if (count($nameParts) >= 2) {
-                        // ถ้าค้นหาด้วยหลายคำ สมมติว่าคำแรกเป็นชื่อ คำที่สองเป็นนามสกุล
-                        $nameQuery->where(function ($q) use ($nameParts) {
-                            $q->where('fname', 'like', "%{$nameParts[0]}%")
-                                ->where('lname', 'like', "%{$nameParts[1]}%");
-                        });
-                    }
-
-                    $nameMatches = $nameQuery->get();
-                    return response()->json([
-                        'success' => true,
-                        'data' => $nameMatches,
-                        'search_type' => 'name'
-                    ]);
-
-                default:
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'รูปแบบการค้นหาไม่ถูกต้อง'
-                    ], 400);
+            if ($exact->isNotEmpty()) {
+                return response()->json([
+                    'success' => true,
+                    'data' => $exact,
+                    'search_type' => $request->search_type,
+                    'exact_match' => true,
+                    'truncated' => false,
+                ]);
             }
+
+            // 2) partial match only for long-enough terms, so short terms can't be
+            //    used to page through the whole person table.
+            if (strlen($searchTerm) < self::PATIENT_PARTIAL_MIN_LENGTH) {
+                return response()->json([
+                    'success' => true,
+                    'data' => [],
+                    'search_type' => $request->search_type,
+                    'exact_match' => false,
+                    'truncated' => false,
+                ]);
+            }
+
+            // Fetch one extra row to know whether the result was cut off.
+            $partial = (clone $base)->where($column, 'like', "%{$searchTerm}%")
+                ->limit(self::PATIENT_SEARCH_LIMIT + 1)->get();
+            $truncated = $partial->count() > self::PATIENT_SEARCH_LIMIT;
+
+            return response()->json([
+                'success' => true,
+                'data' => $partial->take(self::PATIENT_SEARCH_LIMIT)->values(),
+                'search_type' => $request->search_type,
+                'exact_match' => false,
+                'truncated' => $truncated,
+                'message' => $truncated
+                    ? 'พบมากกว่า ' . self::PATIENT_SEARCH_LIMIT . ' รายการ กรุณาระบุให้ครบขึ้นเพื่อจำกัดผลการค้นหา'
+                    : null,
+            ]);
         } catch (\Exception $e) {
             Log::error('Error searching for patient: ' . $e->getMessage());
+
+            // Don't leak internal exception text to the client.
             return response()->json([
                 'success' => false,
-                'message' => 'เกิดข้อผิดพลาดในการค้นหาข้อมูลผู้ป่วย: ' . $e->getMessage()
+                'message' => 'เกิดข้อผิดพลาดในการค้นหาข้อมูลผู้ป่วย กรุณาลองใหม่อีกครั้ง',
             ], 500);
         }
     }
+
     public function index(Request $request)
     {
         // Set the number of items per page

@@ -22,10 +22,10 @@ class TelegramWebhookController extends Controller
             // บันทึก log ข้อมูลที่ได้รับจาก webhook
             //Log::info('Telegram webhook received', ['payload' => $request->all()]);
             
-            // ตรวจสอบ webhook token (ถ้ามี)
-            $token = $request->header('X-Telegram-Bot-Api-Secret-Token');
-            if ($token !== env('TELEGRAM_WEBHOOK_SECRET') && env('TELEGRAM_WEBHOOK_SECRET')) {
-               // Log::warning('Invalid webhook token received', ['token' => $token]);
+            // ตรวจสอบ webhook secret: ถ้ายังไม่ได้ตั้งค่าไว้ให้ปฏิเสธทุกคำขอ (fail closed)
+            $expected = (string) config('services.telegram.webhook_secret');
+            $given = (string) $request->header('X-Telegram-Bot-Api-Secret-Token', '');
+            if ($expected === '' || !hash_equals($expected, $given)) {
                 return response()->json(['status' => 'error', 'message' => 'Unauthorized'], 403);
             }
 
@@ -42,7 +42,8 @@ class TelegramWebhookController extends Controller
                 'trace' => $e->getTraceAsString(),
                 'payload' => $request->all()
             ]); */
-            return response()->json(['status' => 'error', 'message' => 'Internal server error: ' . $e->getMessage()], 500);
+            \Illuminate\Support\Facades\Log::error('Telegram webhook error: ' . $e->getMessage());
+            return response()->json(['status' => 'error', 'message' => 'Internal server error'], 500);
         }
     }
 
@@ -297,9 +298,9 @@ class TelegramWebhookController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        $token = env('TELEGRAM_BOT_TOKEN');
+        $token = config('services.telegram.bot_token');
         $webhookUrl = route('telegram.webhook');
-        $secret = env('TELEGRAM_WEBHOOK_SECRET', bin2hex(random_bytes(20)));
+        $secret = config('services.telegram.webhook_secret') ?: bin2hex(random_bytes(20));
         
        // Log::info('Setting up Telegram webhook', ['webhook_url' => $webhookUrl, 'token_length' => strlen($token)]);
         
@@ -315,7 +316,7 @@ class TelegramWebhookController extends Controller
         
         if ($response->successful() && $response->json('ok')) {
             // อัปเดตไฟล์ .env ด้วยซีเคร็ตใหม่
-            if (env('TELEGRAM_WEBHOOK_SECRET') !== $secret) {
+            if (config('services.telegram.webhook_secret') !== $secret) {
                 // เนื่องจากการเขียนไฟล์ .env มีความซับซ้อน เราจะให้ผู้ดูแลระบบบันทึกเอง
                 return response()->json([
                     'status' => 'success',
@@ -349,7 +350,7 @@ class TelegramWebhookController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        $token = env('TELEGRAM_BOT_TOKEN');
+        $token = config('services.telegram.bot_token');
         $url = "https://api.telegram.org/bot{$token}/deleteWebhook";
         $response = Http::post($url);
         

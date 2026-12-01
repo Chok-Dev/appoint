@@ -152,6 +152,9 @@
               // พบข้อมูลผู้ป่วย
               const patients = response.data;
               let html = '<div class="alert alert-success">';
+              if (response.truncated && response.message) {
+                html += '<div class="text-warning mb-2"><i class="fa fa-exclamation-triangle me-1"></i>' + response.message + '</div>';
+              }
 
               if (patients.length === 1) {
                 // กรณีพบข้อมูลผู้ป่วยเพียงคนเดียว
@@ -303,10 +306,12 @@
           },
           error: function(xhr, status, error) {
             console.error('AJAX error:', error, xhr);
+            const errJson = xhr.responseJSON || {};
+            const errMsg = errJson.message || (errJson.errors ? Object.values(errJson.errors)[0][0] : error);
             $('#search-result').html(`
               <div class="alert alert-danger">
                   <h5>เกิดข้อผิดพลาดในการค้นหา</h5>
-                  <p>${error}</p>
+                  <p>${errMsg}</p>
               </div>
             `);
 

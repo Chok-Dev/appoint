@@ -138,7 +138,7 @@ class TelegramAdminController extends Controller
      */
     public function checkStatus()
     {
-        $token = env('TELEGRAM_BOT_TOKEN');
+        $token = config('services.telegram.bot_token');
         
         if (!$token) {
             return response()->json([

@@ -34,7 +34,7 @@ class TelegramBotCommand extends Command
      */
     public function handle()
     {
-        $token = env('TELEGRAM_BOT_TOKEN');
+        $token = config('services.telegram.bot_token');
         if (!$token) {
             $this->error('TELEGRAM_BOT_TOKEN is not set in .env file');
             return 1;
