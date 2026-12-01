@@ -6,6 +6,7 @@ use Carbon\Carbon;
 use App\Models\Clinic;
 use App\Models\Doctor;
 use Illuminate\Http\Request;
+use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
@@ -153,7 +154,7 @@ class TimeSlotExportService
             $values = [
                 'A' => $index,
                 'B' => $dateCarbon->thaidate('j M Y'),
-                'C' => $dateCarbon->format('Y-m-d'),
+                'C' => ExcelDate::PHPToExcel($dateCarbon->copy()->startOfDay()),
                 'D' => $dateCarbon->thaidate('l'),
                 'E' => $startTime,
                 'F' => $endTime,
@@ -169,6 +170,9 @@ class TimeSlotExportService
                 $sheet->setCellValue($col . $currentRow, $value);
                 $sheet->getStyle($col . $currentRow)->getAlignment()->setHorizontal($alignments[$col]);
             }
+
+            // Real Excel date (sortable / filterable), displayed as yyyy-mm-dd
+            $sheet->getStyle('C' . $currentRow)->getNumberFormat()->setFormatCode('yyyy-mm-dd');
 
             $sheet->getRowDimension($currentRow)->setRowHeight(22);
 

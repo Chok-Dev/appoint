@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\LazyCollection;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use Tests\TestCase;
 
@@ -71,7 +72,9 @@ class TimeSlotExportServiceTest extends TestCase
 
         // Header is row 4, data starts at row 5.
         $this->assertSame('ลำดับ', $sheet->getCell('A4')->getValue());
-        $this->assertSame('2026-12-10', $sheet->getCell('C5')->getValue());
+        // Column C is a real Excel date, not text.
+        $this->assertSame('2026-12-10', ExcelDate::excelToDateTimeObject($sheet->getCell('C5')->getValue())->format('Y-m-d'));
+        $this->assertSame('yyyy-mm-dd', $sheet->getStyle('C5')->getNumberFormat()->getFormatCode());
         $this->assertSame('09:00 - 10:00', $sheet->getCell('G5')->getValue());
         $this->assertSame('คลินิกอายุรกรรม', $sheet->getCell('H5')->getValue());
         $this->assertSame(3, (int) $sheet->getCell('L5')->getValue());
