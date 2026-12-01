@@ -37,23 +37,64 @@
             // ซ่อนฟอร์มกรอกข้อมูลผู้ป่วยเมื่อโหลดหน้าครั้งแรก
             $('#patient-info-form').hide();
 
+            // จัดการการเปลี่ยนประเภทการค้นหา
+            $('#search-type').change(function() {
+                const searchType = $(this).val();
+                const $searchTerm = $('#search-term');
+                if (searchType === 'cid') {
+                    $searchTerm.attr('placeholder', 'กรอกเลขบัตรประชาชน (เฉพาะตัวเลข/ตัวอักษร ไม่ต้องใส่ -)');
+                    $searchTerm.attr('maxlength', '20');
+                    $searchTerm.val($searchTerm.val().replace(/[^a-zA-Z0-9]/g, ''));
+                } else if (searchType === 'hn') {
+                    $searchTerm.attr('placeholder', 'กรอกหมายเลข HN');
+                    $searchTerm.attr('maxlength', '20');
+                }
+            });
+
+            // ป้องกันการกรอกอักขระพิเศษในช่องค้นหาเมื่อเลือกค้นหาด้วยเลขบัตรประชาชน
+            $('#search-term').on('input', function() {
+                if ($('#search-type').val() === 'cid') {
+                    $(this).val($(this).val().replace(/[^a-zA-Z0-9]/g, ''));
+                }
+            });
+
+            $('#search-term').on('keypress', function(e) {
+                if ($('#search-type').val() === 'cid') {
+                    // อนุญาตเฉพาะตัวเลข 0-9 และตัวอักษร A-Z, a-z (ไม่อนุญาตอักขระพิเศษเช่น -)
+                    const char = String.fromCharCode(e.which || e.keyCode);
+                    if (!/^[a-zA-Z0-9]$/.test(char)) {
+                        e.preventDefault();
+                    }
+                }
+            });
+
             // เมื่อคลิกปุ่มค้นหา
             $('#search-patient-btn').click(function() {
-                const searchTerm = $('#search-term').val();
+                let searchTerm = $('#search-term').val().trim();
                 const searchType = $('#search-type').val();
 
                 if (!searchTerm) {
                     alert('กรุณากรอกคำค้นหา');
+                    $('#search-term').focus();
                     return;
                 }
 
-                // ตรวจสอบความยาวของคำค้นหา (ควรมีอย่างน้อย 2 ตัวอักษร)
-                if (searchTerm.length < 13 && searchType == "cid") {
-                    alert('กรุณากรอกคำค้นหาอย่างน้อย 13 ตัวอักษร');
-                    return;
-                } else if (searchTerm.length < 7 && searchType == "hn") {
-                    alert('กรุณากรอกคำค้นหาอย่างน้อย 7 ตัวอักษร');
-                    return;
+                // ตรวจสอบความถูกต้องของคำค้นหา
+                if (searchType === "cid") {
+                    searchTerm = searchTerm.replace(/[^a-zA-Z0-9]/g, '');
+                    $('#search-term').val(searchTerm);
+
+                    if (searchTerm.length < 2) {
+                        alert('กรุณากรอกคำค้นหาอย่างน้อย 2 ตัวอักษร');
+                        $('#search-term').focus();
+                        return;
+                    }
+                } else if (searchType === "hn") {
+                    if (searchTerm.length < 7) {
+                        alert('กรุณากรอกคำค้นหาอย่างน้อย 7 ตัวอักษร');
+                        $('#search-term').focus();
+                        return;
+                    }
                 }
 
                 // แสดง loading
@@ -1177,8 +1218,16 @@
                 }
 
                 // ตรวจสอบว่าได้กรอกเลขบัตรประชาชนหรือไม่
-                if ($('#patient_cid').val() === '') {
+                const patientCid = $('#patient_cid').val().trim();
+                if (patientCid === '') {
                     alert('กรุณาระบุเลขบัตรประชาชนผู้ป่วย');
+                    e.preventDefault();
+                    return false;
+                }
+
+                // ตรวจสอบความถูกต้องของเลขบัตรประชาชน (ตัวเลข/ตัวอักษร ไม่มีอักขระพิเศษ)
+                if (!/^[a-zA-Z0-9]+$/.test(patientCid)) {
+                    alert('เลขบัตรประชาชนต้องไม่มีอักขระพิเศษ (เช่น เครื่องหมายขีด - หรือช่องว่าง)');
                     e.preventDefault();
                     return false;
                 }
@@ -1283,7 +1332,7 @@
                                 <div class="col-md-9">
                                     <div class="input-group">
                                         <input type="text" class="form-control" id="search-term"
-                                            placeholder="ระบุคำค้นหา">
+                                            placeholder="กรอกเลขบัตรประชาชน (เฉพาะตัวเลข/ตัวอักษร ไม่ต้องใส่ -)" maxlength="20">
                                         <button type="button" class="btn btn-primary" id="search-patient-btn">
                                             <i class="fa fa-search me-1"></i> ค้นหา
                                         </button>
@@ -1292,7 +1341,7 @@
                             </div>
                             <div class="form-text mb-3">
                                 <ul class="mb-0">
-                                    <li>ค้นหาด้วยเลขบัตรประชาชน: กรอกเลข 13 หลัก หรือบางส่วนของเลขบัตร</li>
+                                    <li>ค้นหาด้วยเลขบัตรประชาชน: กรอกเลขบัตรประชาชน (ไม่ต้องใส่เครื่องหมายขีด -)</li>
                                     <li>ค้นหาด้วย HN: กรอกหมายเลข HN</li>
 
                                 </ul>

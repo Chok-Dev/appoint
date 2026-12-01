@@ -76,6 +76,7 @@ Route::middleware(['auth'])->group(function () {
     Route::prefix('timeslots')->name('timeslots.')->group(function () {
         Route::get('/', [TimeSlotController::class, 'index'])->name('index');
         Route::get('/schedule', [TimeSlotController::class, 'schedule'])->name('schedule');
+        Route::get('/export', [TimeSlotController::class, 'export'])->name('export');
         Route::get('/create', [TimeSlotController::class, 'create'])->name('create');
         Route::post('/', [TimeSlotController::class, 'storeOrUpdate'])->name('store');
         Route::post('/bulk', [TimeSlotController::class, 'storeBulk'])->name('store.bulk');

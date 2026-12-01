@@ -7,6 +7,7 @@ use App\Models\Group;
 use App\Models\Clinic;
 use App\Models\Doctor;
 use App\Models\TimeSlot;
+use App\Services\TimeSlotExportService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -53,10 +54,21 @@ class TimeSlotController extends Controller
         return view('timeslots.index', compact('timeSlots', 'clinics', 'doctors', 'view'));
     }
 
+    public function export(Request $request, TimeSlotExportService $exportService)
+    {
+        // Stream rows in chunks (with eager loading) instead of loading everything into memory.
+        // `id` is a tie-breaker so chunked offsets stay stable.
+        $timeSlots = $this->buildTimeSlotQuery($request)->orderBy('id')->lazy(500);
+
+        return $exportService->export($timeSlots, $request);
+    }
+
     private function buildTimeSlotQuery(Request $request)
     {
         $query = TimeSlot::with(['doctor', 'clinic']);
-        $query->where('date', '>=', Carbon::today());
+        if (!$request->filled('date_range') && !$request->filled('date')) {
+            $query->where('date', '>=', Carbon::today());
+        }
 
         if ($request->filled('clinic_id')) {
             $query->where('clinic_id', $request->clinic_id);

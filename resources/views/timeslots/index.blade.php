@@ -229,6 +229,11 @@
               <i class="fa fa-list"></i> รายการ
             </a>
           </div>
+          @if (auth()->user()->role === 'admin')
+          <a href="{{ route('timeslots.export', request()->query()) }}" class="btn btn-alt-success me-1">
+            <i class="fa fa-file-excel me-1"></i> ส่งออก Excel
+          </a>
+          @endif
           <button type="button" class="btn btn-alt-primary me-1" data-bs-toggle="modal" data-bs-target="#modal-bulk-slots">
             <i class="fa fa-plus"></i> เพิ่มหลายรายการ
           </button>
@@ -259,7 +264,7 @@
           <div class="block-content block-content-full">
             <form action="{{ route('timeslots.index') }}" method="GET" class="row">
               <input type="hidden" name="view" value="{{ $view ?? 'list' }}">
-              <div class="col-md-3 mb-4">
+              <div class="col-xl-3 col-lg-3 col-md-6 mb-4">
                 <label class="form-label fw-bold text-primary" for="filter_clinic">คลินิก</label>
                 <select class="form-select" id="filter_clinic" name="clinic_id">
                   <option value="">ทั้งหมด</option>
@@ -270,7 +275,7 @@
                   @endforeach
                 </select>
               </div>
-              <div class="col-md-3 mb-4">
+              <div class="col-xl-3 col-lg-3 col-md-6 mb-4">
                 <label class="form-label fw-bold text-primary" for="filter_doctor">แพทย์</label>
                 <select class="form-select" id="filter_doctor" name="doctor_id">
                   <option value="">ทั้งหมด</option>
@@ -281,18 +286,21 @@
                   @endforeach
                 </select>
               </div>
-              <div class="col-md-3 mb-4">
+              <div class="col-xl-2 col-lg-2 col-md-6 mb-4">
                 <label class="form-label fw-bold text-primary" for="date_range">วันที่</label>
                 <input type="text" class="form-control" id="date_range" name="date_range"
                   placeholder="เลือกช่วงวันที่">
               </div>
-              <div class="col-md-3 mb-4 d-flex align-items-end">
-                <button type="submit" class="btn btn-alt-primary me-2">
+              <div class="col-xl-4 col-lg-4 col-md-6 mb-4 d-flex align-items-end gap-2">
+                <button type="submit" class="btn btn-alt-primary text-nowrap">
                   <i class="fa fa-search me-1"></i> ค้นหา
                 </button>
-                <a href="{{ route('timeslots.index', ['view' => $view ?? 'list']) }}" class="btn btn-alt-secondary">
+                <a href="{{ route('timeslots.index', ['view' => $view ?? 'list']) }}" class="btn btn-alt-secondary text-nowrap">
                   <i class="fa fa-redo me-1"></i> รีเซ็ต
                 </a>
+                {{-- <a href="{{ route('timeslots.export', request()->query()) }}" class="btn btn-alt-success text-nowrap" title="ส่งออกข้อมูลตามเงื่อนไขที่ค้นหา">
+                  <i class="fa fa-file-excel me-1"></i> ส่งออก Excel
+                </a> --}}
               </div>
             </form>
           </div>

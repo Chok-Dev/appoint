@@ -117,14 +117,21 @@ class AppointmentController extends Controller
             'search_term.required' => 'กรุณาระบุคำค้นหา',
             'search_term.string' => 'คำค้นหาต้องเป็นข้อความ',
             'search_term.min' => 'คำค้นหาต้องมีอย่างน้อย :min ตัวอักษร',
+            'search_term.regex' => 'คำค้นหาต้องไม่มีอักขระพิเศษ (เช่น เครื่องหมายขีด -)',
             'search_type.required' => 'กรุณาเลือกประเภทการค้นหา',
             'search_type.in' => 'ประเภทการค้นหาไม่ถูกต้อง',
         ];
 
-        $request->validate([
+        $rules = [
             'search_term' => 'required|string|min:2',
             'search_type' => 'required|in:cid,hn,name',
-        ], $messages);
+        ];
+
+        if ($request->search_type === 'cid') {
+            $rules['search_term'] = ['required', 'string', 'min:2', 'max:20', 'regex:/^[a-zA-Z0-9]+$/'];
+        }
+
+        $request->validate($rules, $messages);
 
         try {
             $searchTerm = $request->search_term;
@@ -444,6 +451,8 @@ class AppointmentController extends Controller
             'notes.string' => 'หมายเหตุต้องเป็นข้อความ',
             'patient_cid.required' => 'กรุณาระบุเลขบัตรประชาชน',
             'patient_cid.string' => 'เลขบัตรประชาชนต้องเป็นตัวอักษร',
+            'patient_cid.max' => 'เลขบัตรประชาชนต้องไม่เกิน 20 ตัวอักษร',
+            'patient_cid.regex' => 'เลขบัตรประชาชนต้องไม่มีอักขระพิเศษ (เช่น เครื่องหมายขีด - หรือช่องว่าง)',
             'patient_hn.string' => 'HN ต้องเป็นตัวอักษร',
             'patient_pname.required' => 'กรุณาเลือกคำนำหน้า',
             'patient_pname.string' => 'คำนำหน้าต้องเป็นข้อความ',
@@ -463,7 +472,7 @@ class AppointmentController extends Controller
         $validated = $request->validate([
             'time_slot_id' => 'required|exists:time_slots,id',
             'notes' => 'nullable|string',
-            'patient_cid' => 'required|string',
+            'patient_cid' => ['required', 'string', 'max:20', 'regex:/^[a-zA-Z0-9]+$/'],
             'patient_hn' => 'nullable|string',
             'patient_pname' => 'required|string',
             'patient_fname' => 'required|string',
@@ -637,6 +646,8 @@ class AppointmentController extends Controller
             'notes.string' => 'หมายเหตุต้องเป็นข้อความ',
             'patient_cid.required' => 'กรุณาระบุเลขบัตรประชาชน',
             'patient_cid.string' => 'เลขบัตรประชาชนต้องเป็นตัวอักษร',
+            'patient_cid.max' => 'เลขบัตรประชาชนต้องไม่เกิน 20 ตัวอักษร',
+            'patient_cid.regex' => 'เลขบัตรประชาชนต้องไม่มีอักขระพิเศษ (เช่น เครื่องหมายขีด - หรือช่องว่าง)',
             'patient_hn.string' => 'HN ต้องเป็นตัวอักษร',
             'patient_pname.required' => 'กรุณาเลือกคำนำหน้า',
             'patient_pname.string' => 'คำนำหน้าต้องเป็นข้อความ',
@@ -655,7 +666,7 @@ class AppointmentController extends Controller
         $validated = $request->validate([
             'time_slot_id' => 'required|exists:time_slots,id',
             'notes' => 'nullable|string',
-            'patient_cid' => 'required|string',
+            'patient_cid' => ['required', 'string', 'max:20', 'regex:/^[a-zA-Z0-9]+$/'],
             'patient_hn' => 'nullable|string',
             'patient_pname' => 'required|string',
             'patient_fname' => 'required|string',
